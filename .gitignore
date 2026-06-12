@@ -1,0 +1,16 @@
+# Entornos virtuales de Python
+backend/venv/
+backend/.venv/
+backend/__pycache__/
+*.pyc
+
+# Base de datos local (PythonAnywhere tendrá la suya propia en producción)
+backend/database.db
+
+# Variables de entorno y credenciales secretas de Cloudflare R2
+backend/.env
+
+# Archivos temporales del sistema operativo o editor
+.DS_Store
+Thumbs.db
+.vscode/

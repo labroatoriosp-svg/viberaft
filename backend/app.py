@@ -96,7 +96,7 @@ def add_song():
         (title, artist, album, url_audio, url_cover)
     )
     conn.commit()
-    new_id = cursor.lastrow_id
+    new_id = cursor.lastrowid
     conn.close()
 
     return jsonify({"message": "Canción añadida con éxito", "id": new_id}), 201

@@ -1,11 +1,10 @@
 const API_URL = 'http://127.0.0.1:5000/api';
 
-// Estado global de la aplicación web
 let currentSongs = [];
 let currentIndex = -1;
 let isPlaying = false;
 
-// Elementos del DOM
+// Elementos del DOM Existentes
 const audioElement = document.getElementById('audio-element');
 const songsContainer = document.getElementById('songs-container');
 const btnPlay = document.getElementById('btn-play');
@@ -15,12 +14,58 @@ const progressBar = document.getElementById('progress-bar');
 const volumeBar = document.getElementById('volume-bar');
 const timeCurrent = document.getElementById('time-current');
 const timeTotal = document.getElementById('time-total');
-
 const playerCover = document.getElementById('player-cover');
 const playerTitle = document.getElementById('player-title');
 const playerArtist = document.getElementById('player-artist');
 
-// 1. OBTENER CANCIONES DE LA API
+// Nuevos Elementos para el Modal Admin
+const adminModal = document.getElementById('admin-modal');
+const btnOpenAdmin = document.getElementById('btn-open-admin');
+const btnCloseAdmin = document.getElementById('btn-close-admin');
+const addSongForm = document.getElementById('add-song-form');
+
+// --- CONTROL DEL MODAL ADMIN ---
+btnOpenAdmin.addEventListener('click', () => adminModal.classList.add('open'));
+btnCloseAdmin.addEventListener('click', () => adminModal.classList.remove('open'));
+
+// Cerrar modal si hacen click fuera del cuadro
+adminModal.addEventListener('click', (e) => {
+    if (e.target === adminModal) adminModal.classList.remove('open');
+});
+
+// --- ENVIAR NUEVA CANCIÓN A LA API ---
+addSongForm.addEventListener('submit', async (e) => {
+    e.preventDefault(); // Evitar recarga de página
+
+    const newSong = {
+        title: document.getElementById('song-title').value,
+        artist: document.getElementById('song-artist').value,
+        album: document.getElementById('song-album').value || 'Single',
+        url_audio: document.getElementById('song-audio').value,
+        url_cover: document.getElementById('song-cover').value || 'https://via.placeholder.com/150'
+    };
+
+    try {
+        const response = await fetch(`${API_URL}/songs`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(newSong)
+        });
+
+        if (response.ok) {
+            addSongForm.reset(); // Limpiar el formulario
+            adminModal.classList.remove('open'); // Cerrar ventana
+            fetchSongs(); // Recargar biblioteca musical en pantalla
+        } else {
+            alert('Error al guardar la canción.');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        alert('No se pudo conectar con el servidor.');
+    }
+});
+
+// --- LÓGICA DE REPRODUCCIÓN (IGUAL QUE ANTES) ---
 async function fetchSongs() {
     try {
         const response = await fetch(`${API_URL}/songs`);
@@ -32,7 +77,6 @@ async function fetchSongs() {
     }
 }
 
-// 2. RENDERIZAR CANCIONES EN LA INTERFAZ
 function renderSongs(songs) {
     if (songs.length === 0) {
         songsContainer.innerHTML = `<div class="loading">Tu biblioteca está vacía. Añade canciones en la Base de Datos.</div>`;
@@ -48,24 +92,19 @@ function renderSongs(songs) {
             <h3>${song.title}</h3>
             <p>${song.artist}</p>
         `;
-        // Al hacer click en una tarjeta, se reproduce la canción
         card.addEventListener('click', () => loadAndPlaySong(index));
         songsContainer.appendChild(card);
     });
 }
 
-// 3. CARGAR Y REPRODUCIR UNA PISTA
 function loadAndPlaySong(index) {
     if (index < 0 || index >= currentSongs.length) return;
-    
     currentIndex = index;
     const song = currentSongs[currentIndex];
-    
     audioElement.src = song.url_audio;
     playerTitle.textContent = song.title;
     playerArtist.textContent = song.artist;
     playerCover.src = song.url_cover || 'https://via.placeholder.com/150';
-    
     playSong();
 }
 
@@ -81,7 +120,6 @@ function togglePlay() {
         return;
     }
     if (currentIndex === -1) return;
-
     if (isPlaying) {
         isPlaying = false;
         audioElement.pause();
@@ -94,27 +132,21 @@ function togglePlay() {
 function nextSong() {
     if (currentIndex === -1) return;
     let nextIndex = currentIndex + 1;
-    if (nextIndex >= currentSongs.length) nextIndex = 0; // Bucle al inicio
+    if (nextIndex >= currentSongs.length) nextIndex = 0;
     loadAndPlaySong(nextIndex);
 }
 
 function prevSong() {
     if (currentIndex === -1) return;
     let prevIndex = currentIndex - 1;
-    if (prevIndex < 0) prevIndex = currentSongs.length - 1; // Bucle al final
+    if (prevIndex < 0) prevIndex = currentSongs.length - 1;
     loadAndPlaySong(prevIndex);
 }
 
-// 4. ACTUALIZAR TIEMPOS Y BARRA DE PROGRESO
 function updateProgress(e) {
     const { duration, currentTime } = e.srcElement;
     if (!duration) return;
-    
-    // Actualizar barra visual
-    const progressPercent = (currentTime / duration) * 100;
-    progressBar.value = progressPercent;
-    
-    // Formatear minutos y segundos
+    progressBar.value = (currentTime / duration) * 100;
     timeCurrent.textContent = formatTime(currentTime);
     timeTotal.textContent = formatTime(duration);
 }
@@ -122,8 +154,7 @@ function updateProgress(e) {
 function setProgress(e) {
     const duration = audioElement.duration;
     if (!duration) return;
-    const newTime = (e.target.value / 100) * duration;
-    audioElement.currentTime = newTime;
+    audioElement.currentTime = (e.target.value / 100) * duration;
 }
 
 function formatTime(seconds) {
@@ -132,31 +163,21 @@ function formatTime(seconds) {
     return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
 }
 
-// 5. EVENTOS ESCUCHADORES (LISTENERS)
 btnPlay.addEventListener('click', togglePlay);
 btnNext.addEventListener('click', nextSong);
 btnPrev.addEventListener('click', prevSong);
 audioElement.addEventListener('timeupdate', updateProgress);
-audioElement.addEventListener('ended', nextSong); // Pasa automáticamente al terminar
+audioElement.addEventListener('ended', nextSong);
 progressBar.addEventListener('input', setProgress);
 volumeBar.addEventListener('input', (e) => {
     audioElement.volume = e.target.value / 100;
 });
 
-// ⚡ 6. SHORTCUTS DE TECLADO (PowerUser)
 window.addEventListener('keydown', (e) => {
-    // Evita activar atajos si el usuario está escribiendo en un input de búsqueda futuro
-    if (e.target.tagName === 'INPUT' && e.target.type === 'text') return;
-
-    if (e.code === 'Space') {
-        e.preventDefault(); // Evita scroll vertical al presionar espacio
-        togglePlay();
-    } else if (e.code === 'ArrowRight') {
-        nextSong();
-    } else if (e.code === 'ArrowLeft') {
-        prevSong();
-    }
+    if (e.target.tagName === 'INPUT') return; // Desactiva atajos si escribe en el formulario
+    if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+    else if (e.code === 'ArrowRight') nextSong();
+    else if (e.code === 'ArrowLeft') prevSong();
 });
 
-// Inicializar carga de datos al abrir el frontend
 fetchSongs();
